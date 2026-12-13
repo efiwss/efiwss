@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Наша Вселенная ✨</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            background: radial-gradient(circle at center, #140d2b 0%, #06040f 100%);
+            color: #ffffff;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            height: 100vh;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: space-between;
+            padding: 25px 15px;
+        }
+
+        .header {
+            text-align: center;
+            z-index: 10;
+            pointer-events: none;
+        }
+
+        .header h1 {
+            font-size: 22px;
+            font-weight: 700;
+            letter-spacing: 0.5px;
+            background: linear-gradient(90deg, #ff9a9e, #fad0c4, #a18cd1);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            margin-bottom: 6px;
+        }
+
+        .header p {
+            font-size: 13px;
+            color: #a5a1c2;
+        }
+
+        canvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+            touch-action: none;
+        }
+
+        .modal {
+            position: fixed;
+            bottom: 30px;
+            left: 50%;
+            transform: translateX(-50%) translateY(150%);
+            width: 90%;
+            max-width: 360px;
+            background: rgba(28, 22, 54, 0.88);
+            backdrop-filter: blur(14px);
+            border: 1px solid rgba(255, 154, 158, 0.35);
+            border-radius: 22px;
+            padding: 20px;
+            z-index: 20;
+            text-align: center;
+            box-shadow: 0 15px 40px rgba(0, 0, 0, 0.6), 0 0 20px rgba(255, 117, 143, 0.2);
+            transition: transform 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        .modal.active {
+            transform: translateX(-50%) translateY(0);
+        }
+
+        .modal-badge {
+            display: inline-block;
+            background: rgba(255, 117, 143, 0.2);
+            color: #ff8fa3;
+            font-size: 11px;
+            font-weight: 700;
+            padding: 4px 10px;
+            border-radius: 20px;
+            margin-bottom: 8px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .modal-title {
+            font-size: 18px;
+            font-weight: 700;
+            margin-bottom: 8px;
+            color: #fff;
+        }
+
+        .modal-text {
+            font-size: 14px;
+            line-height: 1.45;
+            color: #dcd8f0;
+            margin-bottom: 14px;
+        }
+
+        .close-btn {
+            background: linear-gradient(90deg, #ff758c, #ff7eb3);
+            border: none;
+            color: white;
+            padding: 8px 22px;
+            border-radius: 20px;
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        .footer-hint {
+            z-index: 10;
+            font-size: 12px;
+            color: #7b759e;
+            pointer-events: none;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="header">
+        <h1>Планета наших моментов 🪐</h1>
+        <p>Крути планету пальцем и нажимай на яркие звёзды</p>
+    </div>
+
+    <canvas id="space"></canvas>
+
+    <div class="modal" id="modal">
+        <div class="modal-badge" id="mBadge">Звезда №1</div>
+        <div class="modal-title" id="mTitle">Заголовок</div>
+        <div class="modal-text" id="mText">Текст воспоминания</div>
+        <button class="close-btn" onclick="closeModal()">Дальше ✨</button>
+    </div>
+
+    <div class="footer-hint">Найдено звёзд: <span id="foundCount">0</span> / <span id="totalCount">5</span></div>
+ <script>
+    // НАСТРОЙ СВОИ ТОЧКИ-ВОСПОМИНАНИЯ ЗДЕСЬ:
+    const memories = [
+        {
+            badge: "Точка отсчёта ✨",
+            title: "День, когда всё началось",
+            text: "Я до сих пор улыбаюсь, когда вспоминаю нашу первую встречу и то, как всё закрутилось."
+        },
+        {
+            badge: "Мой любимый факт ❤️",
+            title: "Почему именно ты",
+            text: "Рядом с тобой мне спокойно, тепло и всегда хочется смеяться. Ты — мой лучший человек."
+        },
+        {
+            badge: "Секретный купон 🎟️",
+            title: "Исполнение желания",
+            text: "Покажи мне скрин этой звезды, и я выполню любое твоё маленькое желание без вопросов!"
+        },
+        {
+            badge: "Наш вайб 🎧",
+            title: "Мы на одной волне",
+            text: "Обожаю наши разговоры обо всём на свете и то, как мы понимаем друг друга с полуслова."
+        },
+        {
+            badge: "Будущее 🚀",
+            title: "Главное впереди",
+            text: "На этой планете ещё куча пустого места — и я хочу заполнить его нашими общими историями."
+        }
+    ];
+
+    const canvas = document.getElementById('space');
+    const ctx = canvas.getContext('2d');
+    let width, height, radius;
+
+    const bgStars = [];
+    for (let i = 0; i < 120; i++) {
+        bgStars.push({
+            x: Math.random(),
+            y: Math.random(),
+            size: Math.random() * 1.8 + 0.4,
+            alpha: Math.random(),
+            speed: Math.random() * 0.02 + 0.005
+        });
+    }
+
+    const spherePoints = [];
+    const numPoints = 160;
+    for (let i = 0; i < numPoints; i++) {
+        const phi = Math.acos(-1 + (2 * i) / numPoints);
+        const theta = Math.sqrt(numPoints * Math.PI) * phi;
+        spherePoints.push({
+            x: Math.cos(theta) * Math.sin(phi),
+            y: Math.sin(theta) * Math.sin(phi),
+            z: Math.cos(phi),
+            isMemory: false
+        });
+    }
+
+    const memoryNodes = [];
+    const step = Math.floor(numPoints / (memories.length + 1));
+    memories.forEach((mem, idx) => {
+        const pt = spherePoints[(idx + 1) * step];
+        pt.isMemory = true;
+        pt.memoryData = mem;
+        pt.index = idx;
+        pt.visited = false;
+        memoryNodes.push(pt);
+    });
+
+    document.getElementById('totalCount').innerText = memories.length;
+
+    let rotX = 0.2;
+    let rotY = 0;
+    let velX = 0;
+    let velY = 0.004;
+    let isDragging = false;
+    let lastX = 0;
+    let lastY = 0;
+
+    function resize() {
+        const dpr = window.devicePixelRatio || 1;
+        width = window.innerWidth;
+        height = window.innerHeight;
+        canvas.width = width * dpr;
+        canvas.height = height * dpr;
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        radius = Math.min(width, height) * 0.31;
+    }
+    window.addEventListener('resize', resize);
+    resize();
+
+    function rotate3D(p, rx, ry) {
+        let x1 = p.x * Math.cos(ry) - p.z * Math.sin(ry);
+        let z1 = p.z * Math.cos(ry) + p.x * Math.sin(ry);
+        let y2 = p.y * Math.cos(rx) - z1 * Math.sin(rx);
+        let z2 = z1 * Math.cos(rx) + p.y * Math.sin(rx);
+        return { x: x1, y: y2, z: z2 };
+    }
+
+    let projectedMemories = [];
+
+    function draw() {
+        ctx.clearRect(0, 0, width, height);
+
+        bgStars.forEach(s => {
+            s.alpha += s.speed;
+            const a = (Math.sin(s.alpha) + 1) / 2 * 0.8 + 0.1;
+            ctx.fillStyle = `rgba(255, 255, 255, ${a})`;
+            ctx.beginPath();
+            ctx.arc(s.x * width, s.y * height, s.size, 0, Math.PI * 2);
+            ctx.fill();
+        });
+
+        const cx = width / 2;
+        const cy = height / 2 - 15;
+        const glow = ctx.createRadialGradient(cx, cy, radius * 0.1, cx, cy, radius * 1.25);
+        glow.addColorStop(0, 'rgba(161, 140, 209, 0.22)');
+        glow.addColorStop(0.6, 'rgba(255, 117, 143, 0.08)');
+        glow.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        ctx.fillStyle = glow;
+        ctx.beginPath();
+        ctx.arc(cx, cy, radius * 1.25, 0, Math.PI * 2);
+        ctx.fill();if (!isDragging) {
+            rotY += velY;
+            rotX += velX;
+            velX *= 0.95;
+            velY = velY * 0.98 + 0.003 * 0.02;
+        }
+
+        projectedMemories = [];
+
+        spherePoints.forEach(pt => {
+            const r = rotate3D(pt, rotX, rotY);
+            const scale = (r.z + 2) / 3;
+            const px = cx + r.x * radius;
+            const py = cy + r.y * radius;
+
+            if (pt.isMemory) {
+                projectedMemories.push({ px, py, z: r.z, pt });
+                if (r.z > -0.2) {
+                    const pulse = (Math.sin(Date.now() * 0.005 + pt.index) + 1) * 3;
+                    ctx.beginPath();
+                    ctx.arc(px, py, 10 + pulse, 0, Math.PI * 2);
+                    ctx.fillStyle = pt.visited ? 'rgba(120, 224, 143, 0.3)' : 'rgba(255, 117, 143, 0.35)';
+                    ctx.fill();
+
+                    ctx.beginPath();
+                    ctx.arc(px, py, 6, 0, Math.PI * 2);
+                    ctx.fillStyle = pt.visited ? '#78e08f' : '#ff758c';
+                    ctx.fill();
+
+                    ctx.beginPath();
+                    ctx.arc(px, py, 2.5, 0, Math.PI * 2);
+                    ctx.fillStyle = '#ffffff';
+                    ctx.fill();
+                }
+            } else {
+                const alpha = r.z > 0 ? 0.65 * scale : 0.15;
+                ctx.fillStyle = `rgba(210, 200, 255, ${alpha})`;
+                ctx.beginPath();
+                ctx.arc(px, py, 1.8 * scale, 0, Math.PI * 2);
+                ctx.fill();
+            }
+        });
+
+        requestAnimationFrame(draw);
+    }
+
+    function startDrag(x, y) {
+        isDragging = true;
+        lastX = x;
+        lastY = y;
+    }
+
+    function moveDrag(x, y) {
+        if (!isDragging) return;
+        const dx = x - lastX;"t
+
+
+
+
+
